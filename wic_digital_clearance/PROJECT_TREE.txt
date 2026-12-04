@@ -1,0 +1,12 @@
+wic_digital_clearance_phase1/
+  config.py
+  db.py
+  requirements.txt
+  static/logo.jpg
+  uploads/demo/sample_certificate.pdf
+  uploads/demo/sample_clearance_form.pdf
+  utils/__init__.py
+  utils/auth.py
+  utils/file_handling.py
+  utils/qr_svg.py
+  utils/security.py

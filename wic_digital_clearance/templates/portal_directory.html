@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Portal Directory{% endblock %}
+{% block public_content %}
+<section class="directory-wrap">
+  <div class="directory-hero">
+    <img class="directory-logo" src="{{ url_for('static', filename='logo.jpg') }}" alt="Winzelle International College logo"
+         onerror="this.style.display='none'">
+    <div class="eyebrow">Winzelle International College · WIC Inc.</div>
+    <h1>Digital Services Portal</h1>
+    <p class="subtitle">A secure, centralized space for student clearance, official documents, enrollment services, and school operations.</p>
+  </div>
+  {% set portal_icons = {
+    'student':'🎓','teacher':'📚','cashier':'₱','library':'📖',
+    'academic_affairs':'🏛','processing':'🗂','guidance':'🤝',
+    'shs_coordinator':'🧑‍🎓','school_admin':'🏫','registrar':'📋','admin':'⚙'
+  } %}
+  <div class="portal-grid">
+    {% for slug, label in roles.items() %}
+    <a class="portal-card" href="{{ url_for('auth.login', role_slug=slug) }}">
+      <span class="portal-symbol" aria-hidden="true">{{ portal_icons.get(slug, '▦') }}</span>
+      <span><strong>{{ label }}</strong><small>Access {{ label }} portal</small></span>
+      <span class="portal-arrow" aria-hidden="true">→</span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="muted text-right mt-3" style="font-size:11px">Authorized access only · WIC Digital Clearance &amp; Documents Request Management System</p>
+</section>
+{% endblock %}

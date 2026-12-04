@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard{% endblock %}
+{% block content %}
+{% set approved = steps|selectattr('status','equalto','APPROVED')|list|length %}
+{% set total = steps|length %}
+<div class="page-heading">
+  <div><div class="eyebrow">Student Self-Service</div><h1>Welcome, {{ student.first_name }}.</h1>
+    <p class="subtitle">{{ student.student_id }} · {{ student.academic_level }} · {{ student.course_strand }} · {{ student.grade_year_level }} · {{ student.section }}</p></div>
+  <span class="badge {{ 'badge-approved' if student.enrollment_status == 'OFFICIALLY_ENROLLED' else 'badge-pending' }}">{{ student.enrollment_status|replace('_',' ') }}</span>
+</div>
+<div class="kpi-grid">
+  <article class="card kpi-card"><div class="kpi-top">Clearance Progress <span class="kpi-icon">✓</span></div><div class="kpi-value">{{ approved }}/{{ total or 8 }}</div><div class="kpi-note">Approved clearance steps</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Tuition Balance <span class="kpi-icon">₱</span></div><div class="kpi-value">₱{{ '%.2f'|format(student.tuition_balance) }}</div><div class="kpi-note">Read-only account balance</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Document Requests <span class="kpi-icon">▤</span></div><div class="kpi-value">{{ documents|length }}</div><div class="kpi-note">Your submitted requests</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Registered Subjects <span class="kpi-icon">▦</span></div><div class="kpi-value">{{ subjects|length }}</div><div class="kpi-note">Subjects linked to your COR</div></article>
+</div>
+
+<section class="card">
+  <div class="card-heading"><div><h2>My Clearance</h2><p class="subtitle">Eight sequential signatories for the active academic term.</p></div>
+    {% if not clearance or clearance.status == 'NOT_STARTED' %}
+    <span class="badge badge-neutral">Not Started</span>
+    {% else %}<span class="badge badge-{{ clearance.status|lower }}">{{ clearance.status|replace('_',' ') }}</span>{% endif %}
+  </div>
+  <div class="stepper">
+    {% for step in steps %}
+      <div class="step {{ 'done' if step.status == 'APPROVED' else ('current' if step.status in ('IN_REVIEW','RETURNED','ON_HOLD') else '') }}">
+        <div class="step-number">{{ '✓' if step.status == 'APPROVED' else step.step_number }}</div>
+        <div class="step-name">{{ step.process_name }}</div>
+      </div>
+    {% endfor %}
+    {% if not steps %}<p class="muted">Your clearance record has not been created yet.</p>{% endif %}
+  </div>
+  {% if not clearance or clearance.status == 'NOT_STARTED' %}
+  <form method="post" action="{{ url_for('student.initiate') }}" class="mt-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="inline-check"><input type="checkbox" name="readiness_confirmed" value="yes" required> I completed the clearance readiness check and understand that requirements must be submitted in sequence.</label>
+    <button class="btn btn-primary mt-2" type="submit">Initiate Clearance</button>
+  </form>
+  {% endif %}
+  {% for step in steps %}
+    {% if step.status in ('RETURNED','ON_HOLD','IN_REVIEW','PENDING') %}
+    <div class="alert {{ 'alert-danger' if step.status == 'ON_HOLD' else ('alert-warning' if step.status == 'RETURNED' else 'alert-info') }} mt-2">
+      <strong>Step {{ step.step_number }} · {{ step.process_name }}:</strong>
+      {{ step.hold_reason or step.remarks or step.status|replace('_',' ') }}
+      {% if step.deficiency_tag %}<span class="badge badge-returned">{{ step.deficiency_tag }}</span>{% endif %}
+    </div>
+    {% endif %}
+    {% if clearance and clearance.status != 'NOT_STARTED' and step.status != 'APPROVED' and step.status != 'ON_HOLD' %}
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('student.upload', step_number=step.step_number) }}" class="form-grid mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group"><label>Upload requirement · {{ step.process_name }}</label><input type="file" name="requirement_file" accept=".pdf,.jpg,.jpeg,.png" required></div>
+      <div class="form-group" style="align-self:end"><button class="btn btn-outline" type="submit">Upload Requirement</button></div>
+    </form>
+    {% endif %}
+  {% endfor %}
+</section>
+
+<section class="card">
+  <div class="card-heading"><div><h2>Certificate of Registration</h2><p class="subtitle">Your enrolled subjects and assigned instructors.</p></div><span class="badge badge-approved">{{ subjects|length }} subjects</span></div>
+  <div class="table-wrap"><table><thead><tr><th>Code</th><th>Subject</th><th>Units</th><th>Section</th><th>Schedule / Room</th><th>Subject Teacher</th></tr></thead><tbody>
+  {% for subject in subjects %}<tr><td><strong>{{ subject.subject_code }}</strong></td><td>{{ subject.subject_title }}</td><td>{{ subject.units }}</td><td>{{ subject.section }}</td><td>{{ subject.schedule_room }}</td><td>{{ subject.teacher_first_name }} {{ subject.teacher_last_name }}</td></tr>
+  {% else %}<tr><td colspan="6" class="empty-state">No subject registrations found.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="card">
+  <div class="card-heading"><div><h2>Request an Official Document</h2><p class="subtitle">Track your request using its DOC tracking number.</p></div></div>
+  <form method="post" action="{{ url_for('student.request_document') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group"><label for="documentType">Document Type</label><select id="documentType" name="document_type" required>
+      <option value="">Select document</option><option>Certificate of Grades</option><option>Good Moral Character</option><option>Certificate of Enrollment</option><option>Transcript of Records</option>
+    </select></div>
+    <div class="form-group"><label for="purpose">Purpose</label><input id="purpose" name="purpose" required maxlength="500" placeholder="e.g. Scholarship application"></div>
+    <div class="form-group full"><button class="btn btn-primary" type="submit">Submit Document Request</button></div>
+  </form>
+  <div class="table-wrap mt-3"><table><thead><tr><th>Tracking ID</th><th>Document</th><th>Requested</th><th>Status</th><th>Receipt</th></tr></thead><tbody>
+  {% for doc in documents %}<tr><td><strong>{{ doc.tracking_id }}</strong></td><td>{{ doc.document_type }}</td><td>{{ doc.requested_at }}</td><td><span class="badge badge-{{ doc.status|lower }}">{{ doc.status|replace('_',' ') }}</span></td><td>{{ doc.official_receipt_no or '—' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty-state">You have no document requests.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="card">
+  <div class="card-heading"><div><h2>Tuition Ledger</h2><p class="subtitle">Read-only itemized tuition activity.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Date</th><th>Entry</th><th>Description</th><th>Amount</th><th>Reference</th></tr></thead><tbody>
+  {% for item in ledger %}<tr><td>{{ item.posted_at }}</td><td>{{ item.entry_type }}</td><td>{{ item.description }}</td><td>₱{{ '%.2f'|format(item.amount) }}</td><td>{{ item.reference_no or '—' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty-state">No tuition ledger entries.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#452B1F">
+  <meta name="description" content="Winzelle International College digital clearance and document request management system">
+  <title>{% block title %}WIC Digital Services{% endblock %} | Winzelle International College</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
+<div class="app-shell">
+  <header class="topbar no-print">
+    <div class="gap-2">
+      {% if session.get('user') %}
+      <button class="mobile-menu" id="mobileMenuButton" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+      {% endif %}
+      <a class="brand" href="{{ url_for('public.directory') }}" aria-label="Winzelle International College home">
+        <img src="{{ url_for('static', filename='logo.jpg') }}" alt="WIC logo"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+        <svg class="brand-mark" viewBox="0 0 64 64" role="img" aria-label="WIC logo">
+          <circle cx="32" cy="32" r="30" fill="#452B1F"/>
+          <path d="M12 22 L23 44 L32 22 L42 44 L51 22" fill="none" stroke="#EBBF63" stroke-width="4"/>
+          <circle cx="47" cy="17" r="5" fill="none" stroke="#EBBF63" stroke-width="3"/>
+        </svg>
+        <span class="brand-copy"><strong>Winzelle</strong><small>INTERNATIONAL COLLEGE</small></span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      {% if session.get('user') %}
+      <div class="user-chip">
+        <span class="avatar">{{ (session.user.first_name or 'W')[0]|upper }}</span>
+        <span class="user-name">{{ session.user.first_name }} {{ session.user.last_name }}<br><small>{{ session.user.role_slug|replace('_',' ')|title }}</small></span>
+      </div>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="no-print">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-outline btn-sm" type="submit">↪ Logout</button>
+      </form>
+      {% else %}
+      <a class="btn btn-outline btn-sm" href="{{ url_for('public.directory') }}">Portal Directory</a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if session.get('user') %}
+  <div class="overlay" id="sidebarOverlay"></div>
+  <div class="layout">
+    <aside class="sidebar no-print" id="appSidebar">
+      <div class="sidebar-label">Workspace</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        {% set role = session.user.role_slug %}
+        {% if role == 'student' %}
+          <a class="nav-link" href="{{ url_for('student.dashboard') }}"><span class="nav-icon">▦</span>My Dashboard</a>
+        {% elif role == 'teacher' %}
+          <a class="nav-link" href="{{ url_for('teacher.dashboard') }}"><span class="nav-icon">▤</span>Teacher Dashboard</a>
+        {% elif role == 'cashier' %}
+          <a class="nav-link" href="{{ url_for('cashier.dashboard') }}"><span class="nav-icon">₱</span>Cashier Dashboard</a>
+        {% elif role == 'registrar' %}
+          <a class="nav-link" href="{{ url_for('registrar.dashboard') }}"><span class="nav-icon">▣</span>Registrar Dashboard</a>
+        {% elif role == 'admin' %}
+          <a class="nav-link" href="{{ url_for('admin.dashboard') }}"><span class="nav-icon">⚙</span>Admin Dashboard</a>
+        {% else %}
+          <a class="nav-link" href="{{ url_for('office.dashboard') }}"><span class="nav-icon">▦</span>Office Dashboard</a>
+        {% endif %}
+        <a class="nav-link" href="{{ url_for('public.directory') }}"><span class="nav-icon">⌂</span>Portal Directory</a>
+      </nav>
+      <div class="sidebar-bottom">Winzelle International College<br>Digital Services · Secure Portal</div>
+    </aside>
+    <main class="main" id="mainContent">
+      <div class="flash-stack" aria-live="polite">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} toast" role="status" data-autohide="true">{{ message }}</div>
+          {% endfor %}
+        {% endwith %}
+      </div>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <div class="modal-backdrop" id="filePreviewModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="filePreviewName">
+    <div class="modal">
+      <div class="modal-header"><h2 id="filePreviewName">Requirement preview</h2><button class="modal-close" type="button" data-modal-close aria-label="Close preview">×</button></div>
+      <div class="modal-body preview-split">
+        <div><iframe id="filePreviewFrame" class="preview-frame" title="Uploaded requirement preview"></iframe><img id="filePreviewImage" class="preview-frame preview-image hidden" alt="Uploaded requirement preview"></div>
+        <aside><h3>Document Review</h3><p class="subtitle">Preview the submitted requirement before recording a clearance decision.</p><p class="help-text">Use the Approve, Return with Remarks, or Clearance Hold actions in the associated student queue.</p></aside>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <main id="mainContent">
+    <div class="flash-stack" style="max-width:760px;margin:18px auto 0;padding:0 18px" aria-live="polite">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} toast" role="status" data-autohide="true">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+    </div>
+    {% block public_content %}{% endblock %}
+  </main>
+  {% endif %}
+</div>
+<script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,91 @@
+{# Reusable WIC official print layouts. Include this template from a print route with
+   document_type, record, optional subjects, ledger, requests, students and verification_url. #}
+{% extends "base.html" %}
+{% block title %}{{ document_title|default('Official WIC Document') }}{% endblock %}
+{% block public_content %}
+<div class="print-actions no-print">
+  <button class="btn btn-primary" type="button" data-print>▣ Print / Save as PDF</button>
+  <a class="btn btn-outline" href="{{ url_for('public.directory') }}">Close</a>
+</div>
+<section class="print-document">
+  <header class="print-header">
+    <img src="{{ url_for('static', filename='logo.jpg') }}" alt="WIC logo">
+    <div>
+      <h2>WINZELLE INTERNATIONAL COLLEGE</h2>
+      <p>WIC Inc. · Official Academic Records and Student Services</p>
+      <p>Digital Clearance and Documents Request Management System</p>
+    </div>
+  </header>
+
+  {% if document_type == 'cor' %}
+    <div class="print-title">CERTIFICATE OF REGISTRATION</div>
+    <div class="print-meta">
+      <div><small>Student Name</small><strong>{{ record.first_name }} {{ record.middle_name or '' }} {{ record.last_name }}</strong></div>
+      <div><small>Student ID</small><strong>{{ record.student_id }}</strong></div>
+      <div><small>Academic Level</small><strong>{{ record.academic_level }}</strong></div>
+      <div><small>Course / Strand</small><strong>{{ record.course_strand }}</strong></div>
+      <div><small>Grade / Year Level</small><strong>{{ record.grade_year_level }}</strong></div>
+      <div><small>Section</small><strong>{{ record.section }}</strong></div>
+      <div><small>Academic Term</small><strong>{{ record.term_name or '—' }}</strong></div>
+      <div><small>Enrollment Status</small><strong>{{ record.enrollment_status }}</strong></div>
+    </div>
+    <h3>Registered Subjects</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Subject Code</th><th>Subject Title</th><th>Units</th><th>Section</th><th>Schedule / Room</th><th>Subject Teacher</th></tr></thead>
+      <tbody>{% for subject in subjects|default([]) %}
+        <tr><td>{{ subject.subject_code }}</td><td>{{ subject.subject_title }}</td><td>{{ subject.units }}</td><td>{{ subject.section }}</td><td>{{ subject.schedule_room }}</td><td>{{ subject.teacher_first_name }} {{ subject.teacher_last_name }}</td></tr>
+      {% else %}<tr><td colspan="6">No registered subject records.</td></tr>{% endfor %}</tbody>
+    </table></div>
+
+  {% elif document_type == 'enrollment_certificate' %}
+    <div class="print-title">OFFICIALLY ENROLLED &amp; COMPLETED CLEARANCE CERTIFICATE</div>
+    <p>This is to certify that <strong>{{ record.first_name }} {{ record.middle_name or '' }} {{ record.last_name }}</strong>, Student ID <strong>{{ record.student_id }}</strong>, has completed the required clearance process and has been recorded as <strong>OFFICIALLY ENROLLED</strong>.</p>
+    <div class="print-meta">
+      <div><small>Academic Level</small><strong>{{ record.academic_level }}</strong></div>
+      <div><small>Course / Strand</small><strong>{{ record.course_strand }}</strong></div>
+      <div><small>Grade / Year</small><strong>{{ record.grade_year_level }}</strong></div>
+      <div><small>Section</small><strong>{{ record.section }}</strong></div>
+      <div><small>Academic Term</small><strong>{{ record.term_name or '—' }}</strong></div>
+      <div><small>Official Enrollment Date</small><strong>{{ record.official_enrollment_at or '—' }}</strong></div>
+    </div>
+    <p>Verification Code: <strong>{{ record.verification_code }}</strong></p>
+
+  {% elif document_type == 'claim_stub' %}
+    <div class="print-title">DOCUMENT CLAIM STUB</div>
+    <div class="print-meta">
+      <div><small>Tracking ID</small><strong>{{ record.tracking_id }}</strong></div>
+      <div><small>Student ID</small><strong>{{ record.student_id }}</strong></div>
+      <div><small>Student Name</small><strong>{{ record.first_name }} {{ record.last_name }}</strong></div>
+      <div><small>Document</small><strong>{{ record.document_type }}</strong></div>
+      <div><small>Date Requested</small><strong>{{ record.requested_at }}</strong></div>
+      <div><small>Release Status</small><strong>{{ record.status }}</strong></div>
+      <div><small>Official Receipt No.</small><strong>{{ record.official_receipt_no or '—' }}</strong></div>
+      <div><small>Purpose</small><strong>{{ record.purpose }}</strong></div>
+    </div>
+    <p>Please present this claim stub and a valid school identification document when claiming the requested document.</p>
+
+  {% elif document_type == 'masterlist' %}
+    <div class="print-title">ENROLLMENT MASTERLIST</div>
+    <p>Academic Term: <strong>{{ term_name|default('Current Term') }}</strong></p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>No.</th><th>Student ID</th><th>Student Name</th><th>Level</th><th>Course / Strand</th><th>Grade / Year</th><th>Section</th><th>Enrollment Status</th></tr></thead>
+      <tbody>{% for student in students|default([]) %}
+        <tr><td>{{ loop.index }}</td><td>{{ student.student_id }}</td><td>{{ student.last_name }}, {{ student.first_name }} {{ student.middle_name or '' }}</td><td>{{ student.academic_level }}</td><td>{{ student.course_strand }}</td><td>{{ student.grade_year_level }}</td><td>{{ student.section }}</td><td>{{ student.enrollment_status }}</td></tr>
+      {% else %}<tr><td colspan="8">No student records are available for this report.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% else %}
+    <div class="print-title">{{ document_title|default('OFFICIAL DOCUMENT')|upper }}</div>
+    <p>WIC official document record.</p>
+  {% endif %}
+
+  <footer class="print-footer">
+    <div class="signature">Authorized WIC Signatory<br><strong>Winzelle International College</strong></div>
+    <div class="qr-panel">
+      {% if qr_data_uri %}<img src="{{ qr_data_uri }}" alt="QR verification code">{% endif %}
+      <div>Scan or visit:</div>
+      {% if verification_url %}<strong>{{ verification_url }}</strong>{% elif record.verification_code is defined and record.verification_code %}<strong>{{ url_for('public.verify', code=record.verification_code, _external=True) }}</strong>{% else %}<strong>WIC Records</strong>{% endif %}
+    </div>
+  </footer>
+  <p class="help-text mt-3">This document is system-generated. Verify enrollment records using the official WIC verification code.</p>
+</section>
+{% endblock %}

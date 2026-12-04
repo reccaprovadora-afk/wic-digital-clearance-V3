@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Enrollment Verification{% endblock %}
+{% block public_content %}
+<section class="verify-wrap">
+  <div class="card verify-card">
+    {% if record.enrollment_status == 'OFFICIALLY_ENROLLED' %}
+      <div class="verify-seal" aria-hidden="true">✓</div>
+      <span class="badge badge-approved">Verified Official Enrollment</span>
+      <h1 class="mt-2">Enrollment Confirmed</h1>
+      <p class="subtitle">This record matches an official WIC enrollment verification entry.</p>
+    {% else %}
+      <div class="verify-seal" style="border-color:var(--amber);color:var(--amber)">!</div>
+      <span class="badge badge-pending">Status Not Final</span>
+      <h1>Enrollment Not Confirmed</h1>
+    {% endif %}
+    <div class="verify-details">
+      <div class="verify-detail"><small>Student</small><strong>{{ record.first_name }} {{ record.middle_name or '' }} {{ record.last_name }}</strong></div>
+      <div class="verify-detail"><small>Student ID</small><strong>{{ record.student_id }}</strong></div>
+      <div class="verify-detail"><small>Academic Level</small><strong>{{ record.academic_level }}</strong></div>
+      <div class="verify-detail"><small>Course / Strand</small><strong>{{ record.course_strand }}</strong></div>
+      <div class="verify-detail"><small>Grade / Year</small><strong>{{ record.grade_year_level }}</strong></div>
+      <div class="verify-detail"><small>Section</small><strong>{{ record.section }}</strong></div>
+      <div class="verify-detail"><small>Academic Term</small><strong>{{ record.term_name or '—' }}</strong></div>
+      <div class="verify-detail"><small>Approval Date</small><strong>{{ record.official_enrollment_at or '—' }}</strong></div>
+    </div>
+    <p class="help-text">Verification Code</p>
+    <strong style="font-size:17px;letter-spacing:1px">{{ record.verification_code }}</strong>
+    <div class="mt-3"><a class="btn btn-outline" href="{{ url_for('public.directory') }}">Return to WIC Portal Directory</a></div>
+  </div>
+</section>
+{% endblock %}

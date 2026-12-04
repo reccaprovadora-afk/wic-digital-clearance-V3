@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Registrar Dashboard
+<section class="card">
+  <div class="card-heading"><div><h2>Uploaded Requirement Files</h2><p class="subtitle">Open a PDF or image in the in-app preview before taking action.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Student</th><th>Requirement / Step</th><th>File</th><th>Uploaded</th><th>Preview</th></tr></thead><tbody>
+  {% for file in uploaded_files %}<tr><td><strong>{{ file.last_name }}, {{ file.first_name }}</strong><br><small>{{ file.student_id }}</small></td><td>Step {{ file.step_number }} · {{ file.process_name }}</td><td>{{ file.original_filename }}</td><td>{{ file.uploaded_at }}</td><td><button class="btn btn-outline btn-sm" type="button" data-file-preview data-preview-url="{{ url_for('office.preview_file', file_id=file.id) }}" data-preview-name="{{ file.original_filename }}">Preview File</button></td></tr>
+  {% else %}<tr><td colspan="5" class="empty-state">No uploaded clearance files are available in this queue.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Registrar · Final Enrollment Authority</div><h1>Registrar Dashboard</h1><p class="subtitle">Inspect completed clearances and finalize official enrollment records.</p></div><span class="badge badge-approved">Final approval authority</span></div>
+<div class="kpi-grid">
+  <article class="card kpi-card"><div class="kpi-top">Students in Records <span class="kpi-icon">🎓</span></div><div class="kpi-value">{{ kpis.total_students }}</div><div class="kpi-note">All active student records</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Still Processing <span class="kpi-icon">◷</span></div><div class="kpi-value">{{ kpis.pending }}</div><div class="kpi-note">Clearance incomplete</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Awaiting Inspection <span class="kpi-icon">✓</span></div><div class="kpi-value">{{ students|selectattr('approved_steps','equalto',8)|list|length }}</div><div class="kpi-note">All eight steps approved</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Officially Enrolled <span class="kpi-icon">▣</span></div><div class="kpi-value">{{ kpis.enrolled }}</div><div class="kpi-note">Verified enrollment</div></article>
+</div>
+<section class="card"><div class="card-heading"><div><h2>Students Done With All Clearances</h2><p class="subtitle">These records are ready for final document inspection and enrollment approval.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Student</th><th>Academic Scope</th><th>Progress</th><th>Enrollment</th><th>Final Action</th></tr></thead><tbody>
+  {% for s in students if s.approved_steps == 8 and s.enrollment_status != 'OFFICIALLY_ENROLLED' %}<tr><td><strong>{{ s.last_name }}, {{ s.first_name }}</strong><br><small>{{ s.student_id }}</small></td><td>{{ s.academic_level }} · {{ s.course_strand }} · {{ s.grade_year_level }}<br>{{ s.section }}</td><td><span class="badge badge-approved">8/8 Approved</span></td><td>{{ s.enrollment_status }}</td><td><form method="post" action="{{ url_for('registrar.approve_enrollment', student_id=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="remarks" placeholder="Inspection remarks (optional)"><button class="btn btn-primary btn-sm mt-2" type="submit" data-confirm="Confirm official enrollment for {{ s.student_id }}?">Approve Official Enrollment</button></form></td></tr>
+  {% else %}<tr><td colspan="5" class="empty-state">No students are currently awaiting final inspection.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="card"><div class="card-heading"><div><h2>Students Still Processing Clearances</h2><p class="subtitle">Monitor progress, returns, and holds before final inspection.</p></div></div>
+  <div class="toolbar"><div class="search-box"><input id="registrarSearch" placeholder="Search Student ID or name" oninput="document.querySelectorAll('[data-registrar-row]').forEach(r=>r.hidden=!r.dataset.search.includes(this.value.toLowerCase()))"></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Student</th><th>Level / Course</th><th>Status</th><th>Progress</th><th>Enrollment</th></tr></thead><tbody>
+  {% for s in students if s.approved_steps != 8 %}<tr data-registrar-row data-search="{{ (s.student_id ~ ' ' ~ s.first_name ~ ' ' ~ s.last_name)|lower }}"><td><strong>{{ s.last_name }}, {{ s.first_name }}</strong><br><small>{{ s.student_id }}</small></td><td>{{ s.academic_level }} · {{ s.course_strand }}<br>{{ s.grade_year_level }} · {{ s.section }}</td><td><span class="badge badge-{{ (s.clearance_status or 'NOT_STARTED')|lower }}">{{ (s.clearance_status or 'NOT_STARTED')|replace('_',' ') }}</span></td><td>{{ s.approved_steps }}/8</td><td>{{ s.enrollment_status }}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty-state">All students in this view have completed the eight steps.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="card"><div class="card-heading"><div><h2>Document Requests</h2><p class="subtitle">Update document processing and release status.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Tracking ID</th><th>Student</th><th>Document</th><th>Status</th><th>Update Status</th></tr></thead><tbody>
+  {% for doc in documents %}<tr><td>{{ doc.tracking_id }}</td><td>{{ doc.student_id }} · {{ doc.first_name }} {{ doc.last_name }}</td><td>{{ doc.document_type }}</td><td>{{ doc.status }}</td><td><form method="post" action="{{ url_for('registrar.document_status', request_id=doc.id) }}" class="gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select name="status"><option>PROCESSING</option><option>FOR_PAYMENT</option><option>READY_FOR_RELEASE</option><option>RELEASED</option><option>RETURNED</option></select><input name="remarks" placeholder="Remarks"><button class="btn btn-outline btn-sm" type="submit">Update</button></form></td></tr>
+  {% else %}<tr><td colspan="5" class="empty-state">No document requests found.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">System Administration</div><h1>WIC Admin Dashboard</h1><p class="subtitle">Manage accounts, student records, access recovery, and system backups.</p></div><span class="badge badge-approved">Full administration access</span></div>
+<div class="kpi-grid">
+  <article class="card kpi-card"><div class="kpi-top">Student Accounts <span class="kpi-icon">🎓</span></div><div class="kpi-value">{{ kpis.total_students }}</div><div class="kpi-note">Students in active scope</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Clearance Pending <span class="kpi-icon">◷</span></div><div class="kpi-value">{{ kpis.pending }}</div><div class="kpi-note">Not fully approved</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Fully Cleared <span class="kpi-icon">✓</span></div><div class="kpi-value">{{ kpis.cleared }}</div><div class="kpi-note">Eight approved steps</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Officially Enrolled <span class="kpi-icon">▣</span></div><div class="kpi-value">{{ kpis.enrolled }}</div><div class="kpi-note">Enrollment completed</div></article>
+</div>
+<section class="card"><div class="card-heading"><div><h2>Create Account</h2><p class="subtitle">Admin is the only role allowed to create accounts and manage identity/password fields.</p></div></div>
+  <form method="post" action="{{ url_for('admin.create_user') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group"><label>Role</label><select name="role_slug" id="newRole" required>{% for slug,label in [('student','Student'),('teacher','Subject Teachers'),('cashier','Cashier'),('library','Libraries/Property Custodian'),('academic_affairs','Academic Affair Officer'),('processing','Processing Officer'),('guidance','Guidance Marketing Officer'),('shs_coordinator','Registrar SHS Coordinator'),('school_admin','School Administrator'),('registrar','Registrar'),('admin','Admin')] %}<option value="{{ slug }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="form-group"><label>Username</label><input name="username" required></div>
+    <div class="form-group"><label>Student ID (students)</label><input name="student_id"></div>
+    <div class="form-group"><label>Temporary Password</label><input name="password" type="password" minlength="10" required></div>
+    <div class="form-group"><label>Last Name</label><input name="last_name" required></div>
+    <div class="form-group"><label>First Name</label><input name="first_name" required></div>
+    <div class="form-group"><label>Middle Name / Initial</label><input name="middle_name"></div>
+    <div class="form-group"><label>Email</label><input name="email" type="email"></div>
+    <div class="form-group"><label>Academic Level (students)</label><select name="academic_level"><option value="">Select</option><option>SHS</option><option>College</option></select></div>
+    <div class="form-group"><label>Course / Strand (students)</label><select name="course_strand"><option value="">Select</option>{% for v in ['STEM','ABM','HUMSS','TVL','BSIS','BSIT','BSBA','BSED'] %}<option>{{ v }}</option>{% endfor %}</select></div>
+    <div class="form-group"><label>Grade / Year (students)</label><select name="grade_year_level"><option value="">Select</option>{% for v in ['Grade 11','Grade 12','1st Year','2nd Year','3rd Year','4th Year'] %}<option>{{ v }}</option>{% endfor %}</select></div>
+    <div class="form-group"><label>Section (students)</label><input name="section"></div>
+    <div class="form-group full"><button class="btn btn-primary" type="submit">Create Account</button></div>
+  </form>
+</section>
+<section class="card"><div class="card-heading"><div><h2>Account Directory</h2><p class="subtitle">Admin-only identity, password, and account activation controls for all users.</p></div></div>
+  <div class="toolbar"><div class="search-box"><input id="accountSearch" placeholder="Search username, Student ID or name" oninput="document.querySelectorAll('[data-account-row]').forEach(r=>r.hidden=!r.dataset.search.includes(this.value.toLowerCase()))"></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Account</th><th>Role</th><th>Identity &amp; Access Control</th></tr></thead><tbody>
+  {% for account in accounts %}<tr data-account-row data-search="{{ (account.username ~ ' ' ~ account.student_id ~ ' ' ~ account.first_name ~ ' ' ~ account.last_name)|lower }}">
+    <td><strong>{{ account.username }}</strong><br><small>{{ account.student_id or 'Staff account' }}</small><br><span class="badge {{ 'badge-approved' if account.is_active else 'badge-danger' }}">{{ 'Active' if account.is_active else 'Inactive' }}</span></td>
+    <td>{{ account.role_slug|replace('_',' ')|title }}</td>
+    <td><form method="post" action="{{ url_for('admin.update_user', user_id=account.id) }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="last_name" value="{{ account.last_name }}" aria-label="Last name" required>
+      <input name="first_name" value="{{ account.first_name }}" aria-label="First name" required>
+      <input name="middle_name" value="{{ account.middle_name }}" aria-label="Middle name">
+      <input name="password" type="password" minlength="10" placeholder="New password (leave blank to keep)">
+      <select name="is_active"><option value="1" {{ 'selected' if account.is_active }}>Active</option><option value="0" {{ 'selected' if not account.is_active }}>Inactive</option></select>
+      <button class="btn btn-outline btn-sm" type="submit">Save Account</button>
+    </form></td></tr>
+  {% else %}<tr><td colspan="3" class="empty-state">No accounts found.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="card"><div class="card-heading"><div><h2>Bulk Student Import</h2><p class="subtitle">CSV columns: username,student_id,last_name,first_name,middle_name,email,academic_level,course_strand,grade_year_level,section,password</p></div></div>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('admin.import_students') }}" class="gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="file" name="csv_file" accept=".csv" required><button class="btn btn-primary" type="submit">Import CSV</button></form>
+  {% for error in session.get('csv_import_errors', []) %}<div class="alert alert-warning mt-2">Row {{ error.row }}: {{ error.error }}</div>{% endfor %}
+</section>
+<section class="card"><div class="card-heading"><div><h2>Password Reset Requests</h2><p class="subtitle">Incoming requests are queued for Admin review.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Username</th><th>Role Portal</th><th>Contact</th><th>Requested</th><th>Status</th></tr></thead><tbody>
+  {% for item in reset_requests %}<tr><td>{{ item.username }}</td><td>{{ item.role_slug }}</td><td>{{ item.contact_detail or '—' }}</td><td>{{ item.requested_at }}</td><td><span class="badge badge-pending">{{ item.status }}</span></td></tr>{% else %}<tr><td colspan="5" class="empty-state">No pending password reset requests.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="card"><div class="card-heading"><div><h2>System Maintenance</h2><p class="subtitle">Download a ZIP backup or reset demo data after explicit confirmation.</p></div></div>
+  <div class="gap-2"><a class="btn btn-outline" href="{{ url_for('admin.backup') }}">↓ Download System Backup (.zip)</a></div>
+  <form method="post" action="{{ url_for('admin.demo_reset') }}" class="form-grid mt-3" data-confirm="This will reset the database to its original demo state. Continue?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-group"><label>Type RESET DEMO DATA to confirm</label><input name="confirm_text" required></div><div class="form-group" style="align-self:end"><button class="btn btn-danger" type="submit">Reset Demo Data</button></div>
+  </form>
+</section>
+{% endblock %}

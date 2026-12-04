@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Cashier Dashboard{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Finance Office</div><h1>Cashier Dashboard</h1><p class="subtitle">Post tuition assessments, payments, adjustments, and official document receipts.</p></div><span class="badge badge-approved">Cashier-only write access</span></div>
+<div class="kpi-grid">
+  <article class="card kpi-card"><div class="kpi-top">Students <span class="kpi-icon">🎓</span></div><div class="kpi-value">{{ kpis.total_students }}</div><div class="kpi-note">Active records</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Clearance Pending <span class="kpi-icon">◷</span></div><div class="kpi-value">{{ kpis.pending }}</div><div class="kpi-note">Not fully cleared</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Fully Cleared <span class="kpi-icon">✓</span></div><div class="kpi-value">{{ kpis.cleared }}</div><div class="kpi-note">Eight approvals</div></article>
+  <article class="card kpi-card"><div class="kpi-top">Officially Enrolled <span class="kpi-icon">▣</span></div><div class="kpi-value">{{ kpis.enrolled }}</div><div class="kpi-note">Enrollment confirmed</div></article>
+</div>
+<section class="card"><div class="card-heading"><div><h2>Tuition Ledger Management</h2><p class="subtitle">All other roles have read-only access to tuition data.</p></div></div>
+  <div class="toolbar"><div class="search-box"><input id="cashierSearch" placeholder="Search visible students by ID or name" oninput="document.querySelectorAll('[data-cashier-row]').forEach(r=>r.hidden=!r.dataset.search.includes(this.value.toLowerCase()))"></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Student</th><th>Level / Course</th><th>Section</th><th>Balance</th><th>Post Ledger Entry</th></tr></thead><tbody>
+  {% for s in students %}<tr data-cashier-row data-search="{{ (s.student_id ~ ' ' ~ s.first_name ~ ' ' ~ s.last_name)|lower }}"><td><strong>{{ s.last_name }}, {{ s.first_name }}</strong><br><small>{{ s.student_id }}</small></td><td>{{ s.academic_level }} · {{ s.course_strand }}<br>{{ s.grade_year_level }}</td><td>{{ s.section }}</td><td><strong>₱{{ '%.2f'|format(s.tuition_balance) }}</strong></td>
+  <td><form method="post" action="{{ url_for('cashier.tuition', student_id=s.id) }}" class="form-grid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select name="entry_type" required><option value="PAYMENT">Payment</option><option value="ASSESSMENT">Assessment</option><option value="ADJUSTMENT">Adjustment</option></select><input name="amount" type="number" min="0.01" step="0.01" placeholder="Amount" required><input name="description" placeholder="Description" required><input name="reference_no" placeholder="Reference / OR #"><button class="btn btn-primary btn-sm" type="submit">Post Entry</button></form></td></tr>
+  {% else %}<tr><td colspan="5" class="empty-state">No students found.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="card"><div class="card-heading"><div><h2>Document Fee Payments</h2><p class="subtitle">Record the official receipt number when a request fee is paid.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Tracking ID</th><th>Student</th><th>Document</th><th>Fee</th><th>Status</th><th>Official Receipt</th></tr></thead><tbody>
+  {% for doc in documents %}<tr><td><strong>{{ doc.tracking_id }}</strong></td><td>{{ doc.student_id }} · {{ doc.first_name }} {{ doc.last_name }}</td><td>{{ doc.document_type }}</td><td>₱{{ '%.2f'|format(doc.fee or 0) }}</td><td>{{ doc.status }}</td><td><form method="post" action="{{ url_for('cashier.document_payment', request_id=doc.id) }}" class="gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="official_receipt_no" required placeholder="OR number"><button class="btn btn-success btn-sm" type="submit">Mark Paid</button></form></td></tr>
+  {% else %}<tr><td colspan="6" class="empty-state">No document requests are awaiting cashier processing.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

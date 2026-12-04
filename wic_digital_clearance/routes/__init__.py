@@ -1,0 +1,1 @@
+"""WIC Flask route blueprints."""
